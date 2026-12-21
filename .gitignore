@@ -1,0 +1,6 @@
+node_modules/
+*.log
+*.tar.gz
+.DS_Store
+Thumbs.db
+verify-v2b.mjs

@@ -1,0 +1,975 @@
+/* Car 09: The Sleeper Telegraph Compartment
+ * Palette: 1924 European noir night-train — Prussian midnight blue,
+ * tarnished brass, crimson signal lacquer, jaundiced tungsten, dawn gold.
+ */
+
+:root {
+  --bg-void: #070d16;
+  --prussian-deep: rgba(11, 20, 34, 0.88);
+  --prussian-mid: rgba(18, 32, 52, 0.92);
+  --brass-bright: #f0cf86;
+  --brass-mid: #c59b4e;
+  --brass-dark: #7a5822;
+  --crimson-sig: #e13b4b;
+  --crimson-glow: rgba(255, 62, 82, 0.45);
+  --emerald-sig: #3fe298;
+  --emerald-glow: rgba(63, 226, 152, 0.4);
+  --amber-lamp: #f5b951;
+  --ink-cream: #f4e8cd;
+  --ink-muted: #b6c2d1;
+  --font-display: 'Georgia', 'Palatino Linotype', 'Times New Roman', serif;
+  --font-mono: 'Consolas', 'Lucida Console', 'Courier New', monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-void);
+  color: var(--ink-cream);
+  font-family: var(--font-display);
+}
+
+.game-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  max-width: 1280px;
+  max-height: 800px;
+  margin: 0 auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #0a111c;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.85);
+}
+
+/* Dedicated Middle Room Stage (1280x682: clears top plaque & bottom dock cleanly!) */
+.room-stage {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 682px;
+  overflow: hidden;
+}
+
+.room-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.atmosphere-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Steel bulkhead door slide & recoil animation */
+.door-panel {
+  transform-box: fill-box;
+  transform-origin: left center;
+  transition: transform 950ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.door-panel.is-open {
+  transform: translateX(-186px);
+}
+
+.deadbolt-bar {
+  transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1), opacity 320ms ease;
+}
+
+.deadbolt-bar.is-retracted-left {
+  transform: translateX(-54px);
+  opacity: 0.32;
+}
+
+.deadbolt-bar.is-retracted-right {
+  transform: translateX(54px);
+  opacity: 0.32;
+}
+
+.deadbolt-bar.is-retracted-down {
+  transform: translateY(24px);
+  opacity: 0.25;
+}
+
+.dawn-spill-layer {
+  opacity: 0;
+  transition: opacity 900ms ease 180ms;
+  pointer-events: none;
+}
+
+.dawn-spill-layer.is-visible {
+  opacity: 1;
+}
+
+.room-state-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 420ms ease;
+}
+
+.room-state-visible {
+  opacity: 1;
+  transition: opacity 420ms ease;
+}
+
+/* Signal lamp states */
+.sem-lamp .sem-core {
+  transition: fill 360ms ease, filter 360ms ease;
+}
+
+.sem-lamp.is-unlocked .sem-core {
+  fill: #44f0a4;
+  filter: url(#soft-glow);
+}
+
+.sem-lamp.is-active .sem-core {
+  fill: #f6b94c;
+  filter: url(#soft-glow);
+}
+
+/* Interactive Hotspots */
+.hotspot-hit {
+  fill: rgba(240, 207, 134, 0.001);
+  stroke: rgba(240, 207, 134, 0);
+  stroke-width: 2;
+  cursor: pointer;
+  transition: stroke 180ms ease, fill 180ms ease;
+}
+
+.hotspot-hit:hover,
+.hotspot-hit:focus-visible {
+  fill: rgba(245, 198, 96, 0.11);
+  stroke: rgba(245, 207, 118, 0.85);
+  outline: none;
+}
+
+.hotspot-hit.is-solved {
+  cursor: default;
+}
+
+.hotspot-hit.is-solved:hover {
+  fill: rgba(63, 226, 152, 0.08);
+  stroke: rgba(63, 226, 152, 0.45);
+}
+
+/* Subtle pulsing berth glint */
+@keyframes cluePulse {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+.clue-pulse-subtle {
+  animation: cluePulse 2.8s ease-in-out infinite;
+}
+
+/* Ruby filter optical beam */
+.ruby-filter-beam-layer {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+
+.ruby-filter-beam-layer.is-active {
+  opacity: 1;
+}
+
+/* Top Brass Telemetry Plaque (dedicated 44px flex header — zero ceiling overlap!) */
+.hud-top {
+  position: relative;
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(180deg, rgba(7, 14, 24, 0.98) 0%, rgba(12, 22, 36, 0.96) 100%);
+  border-bottom: 1.5px solid rgba(197, 155, 78, 0.65);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  z-index: 20;
+}
+
+.hud-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.hud-car-tag {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #b8323e 0%, #7d1924 100%);
+  border: 1px solid #f0b684;
+  color: #fff6e6;
+}
+
+.hud-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  color: var(--brass-bright);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.hud-locks {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  background: rgba(8, 15, 26, 0.86);
+  border: 1px solid rgba(197, 155, 78, 0.52);
+}
+
+.hud-locks-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  color: var(--ink-cream);
+  margin-right: 4px;
+}
+
+.hud-locks-label.is-all-open {
+  color: var(--emerald-sig);
+}
+
+.lock-pip {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  background: #421218;
+  border: 1.5px solid #e13b4b;
+  color: #ffd6db;
+  box-shadow: 0 0 8px rgba(225, 59, 75, 0.45);
+  transition: all 280ms ease;
+}
+
+.lock-pip.is-unlocked {
+  background: #0e402b;
+  border-color: #46f0a4;
+  color: #dcfff0;
+  box-shadow: 0 0 10px rgba(63, 226, 152, 0.65);
+}
+
+.lock-pip.is-current {
+  background: #4a310e;
+  border-color: #f6b94c;
+  color: #fff3d1;
+  box-shadow: 0 0 9px rgba(246, 185, 76, 0.52);
+}
+
+.hud-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(6, 12, 22, 0.72);
+  border: 1px solid rgba(197, 155, 78, 0.28);
+  font-family: var(--font-mono);
+}
+
+.stat-k {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--ink-muted);
+}
+
+.stat-v {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brass-bright);
+  min-width: 24px;
+  text-align: right;
+}
+
+.hud-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(197, 155, 78, 0.55);
+  background: linear-gradient(180deg, rgba(35, 52, 74, 0.92), rgba(17, 27, 42, 0.94));
+  color: var(--ink-cream);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, transform 80ms ease;
+}
+
+.hud-btn:hover {
+  border-color: var(--brass-bright);
+  background: linear-gradient(180deg, rgba(50, 72, 100, 0.95), rgba(24, 38, 58, 0.96));
+}
+
+.hud-btn:active {
+  transform: translateY(1px);
+}
+
+.hud-btn-hint.is-locked {
+  border-color: rgba(146, 158, 174, 0.34);
+  background: rgba(16, 22, 32, 0.78);
+  color: #8b99ab;
+  cursor: not-allowed;
+}
+
+.hud-btn-hint.is-ready {
+  border-color: #f6b94c;
+  background: linear-gradient(180deg, #5a3c12, #38240a);
+  color: #ffe9b8;
+  box-shadow: 0 0 12px rgba(246, 185, 76, 0.35);
+}
+
+.hud-btn-subtle {
+  border-color: rgba(197, 155, 78, 0.32);
+  color: var(--ink-muted);
+}
+
+/* Dedicated Bottom Dock Bar (74px): Satchel 1/5..5/5 left + Narrative Log right */
+.bottom-dock {
+  position: relative;
+  flex: 0 0 74px;
+  height: 74px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: linear-gradient(180deg, rgba(13, 21, 34, 0.98) 0%, rgba(7, 12, 20, 0.99) 100%);
+  border-top: 1.5px solid rgba(197, 155, 78, 0.65);
+  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.55);
+  z-index: 22;
+}
+
+/* Compartment Narrative Log inside Bottom Dock */
+.hud-log {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 54px;
+  padding: 6px 14px;
+  border-radius: 7px;
+  background: rgba(6, 12, 21, 0.86);
+  border: 1px solid rgba(197, 155, 78, 0.36);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.3;
+  letter-spacing: 0.2px;
+  color: var(--ink-cream);
+}
+
+.hud-log-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#hud-log-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-log-keys {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.8px;
+  color: rgba(182, 194, 209, 0.72);
+}
+
+.hud-log-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber-lamp);
+  box-shadow: 0 0 6px var(--amber-lamp);
+  flex-shrink: 0;
+}
+
+.hud-log.is-ok .hud-log-dot {
+  background: var(--emerald-sig);
+  box-shadow: 0 0 7px var(--emerald-sig);
+}
+
+.hud-log.is-err .hud-log-dot {
+  background: var(--crimson-sig);
+  box-shadow: 0 0 7px var(--crimson-sig);
+}
+
+/* Hover Tooltip */
+.hotspot-tooltip {
+  position: absolute;
+  padding: 5px 10px;
+  border-radius: 4px;
+  background: rgba(10, 18, 30, 0.94);
+  border: 1px solid var(--brass-mid);
+  color: var(--brass-bright);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  pointer-events: none;
+  z-index: 26;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+
+/* Side-Docked Mechanisms (NEVER cover the central bulkhead door!) */
+.mechanism-dock {
+  position: absolute;
+  z-index: 24;
+  border-radius: 10px;
+  border: 2px solid var(--brass-mid);
+  background: linear-gradient(165deg, rgba(16, 26, 42, 0.96) 0%, rgba(10, 16, 27, 0.97) 100%);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(240, 207, 134, 0.25);
+  padding: 12px 14px 14px;
+}
+
+/* LEFT dock: <= 27% of 1280px (316px = 24.7%) */
+.mechanism-dock-left {
+  left: 16px;
+  top: 162px;
+  width: 316px;
+}
+
+/* RIGHT dock: <= 29% of 1280px (344px = 26.9%), leaves twin manometers & ΔP plaque 100% CLEAR above! */
+.mechanism-dock-right {
+  right: 16px;
+  bottom: 12px;
+  width: 344px;
+  padding: 10px 14px 12px;
+}
+
+.dock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(197, 155, 78, 0.35);
+}
+
+.dock-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dock-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 1.4px;
+  color: var(--amber-lamp);
+}
+
+.dock-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--brass-bright);
+  letter-spacing: 0.6px;
+}
+
+.dock-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  border: 1px solid rgba(197, 155, 78, 0.45);
+  background: rgba(25, 36, 54, 0.9);
+  color: var(--ink-cream);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.dock-close:hover {
+  border-color: var(--brass-bright);
+  color: var(--brass-bright);
+}
+
+/* Brass 4-Digit Telegraph Keypad */
+.kp-display {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.kp-digit-cell {
+  height: 54px;
+  border-radius: 6px;
+  background: #0a1019;
+  border: 2px solid #8c6a30;
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 30px;
+  font-weight: 700;
+  color: #ffe09a;
+  text-shadow: 0 0 10px rgba(255, 200, 96, 0.45);
+}
+
+.kp-digit-cell.is-empty {
+  color: rgba(182, 194, 209, 0.34);
+  text-shadow: none;
+}
+
+.kp-digit-cell.is-error {
+  border-color: var(--crimson-sig);
+  color: #ff8e99;
+}
+
+.kp-digit-cell.is-ok {
+  border-color: var(--emerald-sig);
+  color: #84ffca;
+}
+
+.kp-subtitle {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+  text-align: center;
+  margin-bottom: 9px;
+  letter-spacing: 0.4px;
+}
+
+.kp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.kp-key {
+  height: 44px;
+  border-radius: 6px;
+  border: 1.5px solid #a9813a;
+  background: linear-gradient(180deg, #32445b 0%, #1d293a 100%);
+  color: var(--ink-cream);
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #0c121a, inset 0 1px 0 rgba(255, 232, 179, 0.25);
+  transition: transform 70ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+.kp-key:hover {
+  border-color: var(--brass-bright);
+  background: linear-gradient(180deg, #3f5570 0%, #243348 100%);
+}
+
+.kp-key:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0c121a;
+}
+
+.kp-key-fn {
+  font-size: 12px;
+  letter-spacing: 0.9px;
+  color: var(--brass-bright);
+}
+
+.kp-key-enter {
+  border-color: #d6aa55;
+  background: linear-gradient(180deg, #694b1e 0%, #442f10 100%);
+  color: #fff2cc;
+}
+
+.kp-key-enter:hover {
+  background: linear-gradient(180deg, #7d5b25 0%, #523914 100%);
+}
+
+/* Concentric 3-Ring Brass Regulator Dial */
+.dial-svg-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.dial-ring-group {
+  cursor: pointer;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.dial-readout-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.dial-readout-card {
+  padding: 5px 6px;
+  border-radius: 5px;
+  background: rgba(8, 14, 24, 0.88);
+  border: 1px solid rgba(197, 155, 78, 0.38);
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.dial-readout-card.is-aligned {
+  border-color: var(--emerald-sig);
+  box-shadow: inset 0 0 10px rgba(63, 226, 152, 0.18);
+}
+
+.dial-readout-label {
+  font-size: 9px;
+  letter-spacing: 0.9px;
+  color: var(--ink-muted);
+  display: block;
+}
+
+.dial-readout-deg {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--brass-bright);
+}
+
+.dial-readout-card.is-aligned .dial-readout-deg {
+  color: var(--emerald-sig);
+}
+
+.dial-btn-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.dial-ctrl-pair {
+  display: flex;
+  gap: 3px;
+}
+
+.dial-step-btn {
+  flex: 1;
+  height: 30px;
+  border-radius: 4px;
+  border: 1px solid #a9813a;
+  background: linear-gradient(180deg, #2d3e54, #192434);
+  color: var(--ink-cream);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dial-step-btn:hover {
+  border-color: var(--brass-bright);
+  color: var(--brass-bright);
+}
+
+.dial-engage-btn {
+  width: 100%;
+  margin-top: 8px;
+  height: 36px;
+  border-radius: 5px;
+  border: 1.5px solid #d6aa55;
+  background: linear-gradient(180deg, #6b4b1c 0%, #412c0f 100%);
+  color: #fff3d2;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  cursor: pointer;
+}
+
+.dial-engage-btn:hover {
+  background: linear-gradient(180deg, #835c23 0%, #523814 100%);
+}
+
+/* Optional Telegraph Log Note Drawer (toggled explicitly by clicking Slot 3) */
+.clue-note-dock {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: 280px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1.5px solid var(--brass-mid);
+  background: linear-gradient(170deg, rgba(240, 224, 185, 0.96), rgba(214, 192, 146, 0.96));
+  color: #241910;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+  z-index: 25;
+}
+
+.clue-note-dock h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  letter-spacing: 1px;
+  border-bottom: 1px solid rgba(58, 38, 18, 0.3);
+  padding-bottom: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.clue-note-dock p {
+  margin: 5px 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* Side-Docked Escape Plaque (4-escaped.jpg: leaves open door vista & lit manometers clear!) */
+.escape-plaque {
+  position: absolute;
+  right: 16px;
+  top: 292px;
+  width: 278px;
+  padding: 18px 18px 16px;
+  border-radius: 10px;
+  border: 2px solid #e6be6c;
+  background: linear-gradient(165deg, rgba(10, 24, 28, 0.94) 0%, rgba(12, 20, 34, 0.96) 100%);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.7),
+    0 0 28px rgba(245, 195, 98, 0.22);
+  z-index: 26;
+}
+
+.escape-badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  padding: 3px 9px;
+  border-radius: 12px;
+  background: #124732;
+  border: 1px solid var(--emerald-sig);
+  color: #baffde;
+  margin-bottom: 8px;
+}
+
+.escape-heading {
+  margin: 0 0 4px;
+  font-size: 24px;
+  color: var(--brass-bright);
+  letter-spacing: 0.8px;
+}
+
+.escape-sub {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.escape-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.escape-metric {
+  padding: 8px 4px;
+  border-radius: 6px;
+  background: rgba(6, 12, 20, 0.78);
+  border: 1px solid rgba(197, 155, 78, 0.35);
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.escape-metric-k {
+  display: block;
+  font-size: 9px;
+  color: var(--ink-muted);
+  letter-spacing: 1px;
+  margin-bottom: 2px;
+}
+
+.escape-metric-v {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--brass-bright);
+}
+
+.escape-replay-btn {
+  width: 100%;
+  height: 38px;
+  border-radius: 6px;
+  border: 1.5px solid #f0cf86;
+  background: linear-gradient(180deg, #1b6948 0%, #10422d 100%);
+  color: #ecfff5;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  cursor: pointer;
+}
+
+.escape-replay-btn:hover {
+  background: linear-gradient(180deg, #24845c 0%, #16563b 100%);
+}
+
+/* Bottom 5-Slot Inventory Tray (left half of dedicated bottom dock bar) */
+.inventory-tray {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+}
+
+.inv-meta {
+  display: flex;
+  flex-direction: column;
+  padding-right: 8px;
+  border-right: 1px solid rgba(197, 155, 78, 0.32);
+  font-family: var(--font-mono);
+  min-width: 58px;
+}
+
+.inv-meta-title {
+  font-size: 9px;
+  letter-spacing: 1.2px;
+  color: var(--ink-muted);
+}
+
+.inv-meta-count {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--brass-bright);
+}
+
+.inv-slot {
+  position: relative;
+  width: 112px;
+  height: 54px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(197, 155, 78, 0.34);
+  background: rgba(6, 12, 22, 0.84);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 7px;
+  cursor: pointer;
+  color: var(--ink-cream);
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.inv-slot.is-empty {
+  opacity: 0.56;
+  border-style: dashed;
+  cursor: default;
+}
+
+.inv-slot.is-filled:hover {
+  border-color: var(--brass-bright);
+  background: rgba(24, 38, 60, 0.92);
+}
+
+.inv-slot.is-equipped {
+  border-color: #ff586d;
+  background: linear-gradient(180deg, rgba(84, 22, 34, 0.92), rgba(44, 14, 22, 0.95));
+  box-shadow: 0 0 14px rgba(255, 62, 82, 0.5), inset 0 0 8px rgba(255, 88, 109, 0.25);
+}
+
+.inv-slot.is-equipped-brass {
+  border-color: var(--amber-lamp);
+  background: linear-gradient(180deg, rgba(72, 50, 18, 0.92), rgba(38, 26, 10, 0.95));
+  box-shadow: 0 0 12px rgba(245, 185, 81, 0.45);
+}
+
+.inv-hotkey {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: rgba(240, 207, 134, 0.7);
+}
+
+.inv-icon-box {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inv-label-wrap {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  min-width: 0;
+}
+
+.inv-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink-cream);
+}
+
+.inv-tag {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.6px;
+  color: var(--amber-lamp);
+  margin-top: 2px;
+}
+
+.inv-slot.is-equipped .inv-tag {
+  color: #ff9eaa;
+}
+
+/* Tactile panel shake on invalid entry */
+@keyframes mechanismShake {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-6px); }
+  48% { transform: translateX(6px); }
+  74% { transform: translateX(-3px); }
+}
+
+.is-shaking {
+  animation: mechanismShake 260ms ease-in-out;
+}
